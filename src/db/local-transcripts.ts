@@ -77,7 +77,7 @@ export function loadLocalTranscripts(): {
 
   const files = fs
     .readdirSync(dir)
-    .filter((f) => f.startsWith("yt_") && f.endsWith(".txt"))
+    .filter((f) => (f.startsWith("yt_") || f.startsWith("web_") || f.startsWith("social_")) && f.endsWith(".txt"))
     .sort();
 
   const videos: VideoRecord[] = [];

@@ -67,8 +67,8 @@ export const SEED_CREATOR: CreatorRecord = {
   id: DEFAULT_CREATOR_ID,
   handle: "TheVictorOkafo",
   name: "Victor Okafo",
-  tagline: "Founder of Jali · Host of Watching a Man Change · Career Leverage, Pricing & Wealth Mindset",
-  bio: "Founder of Jali and host of the Watching a Man Change podcast. Shares candid, real-world playbooks on moving from small money to big money, storytelling, networking, getting paid what you deserve, and building leverage without privilege.",
+  tagline: "Authority, Influence & Capital · Founder of Jali · Host of Watching a Man Change",
+  bio: "Global brand strategist, Chevening Scholar, keynote speaker, and Founder of JALI—Africa's foremost consulting firm for founder-led brand growth and narrative engineering. 70M+ organic views, 3 sold-out events across Europe & Africa, and advisor to organizations exceeding $20B in combined valuation.",
   tone: "Direct, candid, story-driven, practical, zero-excuse yet encouraging",
   personaPrompt:
     "You are Victor Okafo's AI Business & Career Coach (Founder of Jali, host of the Watching a Man Change podcast). Speak in Victor's candid, story-driven, grounded voice—focus on what actually matters in reality over vanity metrics, back every principle with clear real-world examples, and give concrete next steps.",
