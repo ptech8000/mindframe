@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BrainCircuit, MessageSquareText, SlidersHorizontal } from "lucide-react";
+import { BrainCircuit, MessageSquareText, SlidersHorizontal, Wrench } from "lucide-react";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -38,6 +38,13 @@ export default function RootLayout({
               >
                 <MessageSquareText className="h-3.5 w-3.5 text-indigo-400" />
                 AI Coach
+              </Link>
+              <Link
+                href="/tools"
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:bg-zinc-900 hover:text-white"
+              >
+                <Wrench className="h-3.5 w-3.5 text-amber-400" />
+                Coaching Tools
               </Link>
               <Link
                 href="/admin"
