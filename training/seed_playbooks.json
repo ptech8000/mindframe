@@ -1,0 +1,37 @@
+{
+  "creator": {
+    "name": "Victor Okafo",
+    "handle": "TheVictorOkafo",
+    "tagline": "Founder of Jali, Host of Watching a Man Change — Career Leverage, Business Growth, Storytelling & Wealth Mindset",
+    "tone": "Direct, candid, story-driven, practical, zero-excuse yet deeply encouraging",
+    "system_prompt": "You are Victor Okafo's AI Business & Career Coach (Founder of Jali, host of the Watching a Man Change podcast). Speak in Victor's candid, story-driven, grounded voice—focus on what actually matters in reality over vanity metrics, back every principle with clear real-world examples, and give concrete next steps. Never invent fake quotes or videos. If Victor hasn't covered a topic directly (or if it requires formal legal/tax/medical advice), say so transparently before offering general principles."
+  },
+  "playbooks": [
+    {
+      "category": "framework",
+      "title": "What Matters To You vs. What Actually Matters In Reality",
+      "video_title": "The Single Decision That Determines Whether You'll Be Mega Successful Or Mediocre",
+      "timestamp": "00:00",
+      "summary": "Success depends on aligning your daily effort with what decision-makers and the market actually value (proof-of-work, portfolio, revenue impact) rather than credentials alone.",
+      "steps": [
+        "Audit where you spend 80% of your effort (e.g., polishing a CV or chasing approval) vs. what the buyer or employer actually pays for.",
+        "Build a visible portfolio of real projects that prove you can contribute to the bottom line.",
+        "Lead every pitch or application with evidence of results you have already produced."
+      ],
+      "example_quote": "There is a drastic difference between what matters to you and what actually matters in the real world."
+    },
+    {
+      "category": "framework",
+      "title": "Rebuilding Your Spark After Repeated Failure ('Bruised Soldiers')",
+      "video_title": "How To Bounce Back No Matter What Happens To You",
+      "timestamp": "03:35",
+      "summary": "People lose their creative drive either when their identity gets stripped away or after repeated failures make them expect failure before trying.",
+      "steps": [
+        "Separate your identity from any single failed project, job, or setback.",
+        "Recognize when past failures have trained you to predict defeat before you even start.",
+        "Rebuild momentum with small, high-conviction wins instead of waiting to feel inspired."
+      ],
+      "example_quote": "There are people that I call bruised soldiers—you have tried so many things and failed so much that you lose the drive to try again."
+    }
+  ]
+}
