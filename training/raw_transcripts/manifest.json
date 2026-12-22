@@ -6,8 +6,7 @@
     "duration": 2390,
     "tab": "videos",
     "file": "yt_DLtdOGwH-C4_how_to_actually_change_your_life_in_1_year_start.txt",
-    "status": "fetched",
-    "segments": 66
+    "status": "cached"
   },
   {
     "id": "dG_iVTKBp8E",
@@ -241,8 +240,7 @@
     "duration": 1635,
     "tab": "videos",
     "file": "yt_V6bydg4qv9w_7_money_mistakes_that_will_always_keep_you_broke.txt",
-    "status": "fetched",
-    "segments": 46
+    "status": "cached"
   },
   {
     "id": "7t3smVjCpQc",
@@ -251,8 +249,7 @@
     "duration": 1594,
     "tab": "videos",
     "file": "yt_7t3smVjCpQc_how_to_become_everything_you_were_born_to_be.txt",
-    "status": "fetched",
-    "segments": 44
+    "status": "cached"
   },
   {
     "id": "vDmPnHuaNjI",
@@ -261,8 +258,7 @@
     "duration": 2112,
     "tab": "videos",
     "file": "yt_vDmPnHuaNjI_why_you_can_t_afford_work_life_balance_if_you_re.txt",
-    "status": "fetched",
-    "segments": 59
+    "status": "cached"
   },
   {
     "id": "saPZSkAs0CE",
@@ -271,8 +267,7 @@
     "duration": 2399,
     "tab": "videos",
     "file": "yt_saPZSkAs0CE_what_every_successful_person_has_that_you_don_t.txt",
-    "status": "fetched",
-    "segments": 67
+    "status": "cached"
   },
   {
     "id": "u4xnpooCWAM",
@@ -281,8 +276,7 @@
     "duration": 1914,
     "tab": "videos",
     "file": "yt_u4xnpooCWAM_how_to_bring_your_craziest_dreams_to_life.txt",
-    "status": "fetched",
-    "segments": 54
+    "status": "cached"
   },
   {
     "id": "ll0RjwFA2-w",
@@ -291,6 +285,15 @@
     "duration": 496,
     "tab": "videos",
     "file": "yt_ll0RjwFA2-w_if_you_re_between_21_27_this_video_will_change_y.txt",
+    "status": "cached"
+  },
+  {
+    "id": "pa6_SR9HNgA",
+    "title": "If you weren’t born with a powerful surname, you can’t afford to be normal. ",
+    "url": "https://www.youtube.com/watch?v=pa6_SR9HNgA",
+    "duration": 488,
+    "tab": "videos",
+    "file": "yt_pa6_SR9HNgA_if_you_weren_t_born_with_a_powerful_surname_you_.txt",
     "status": "fetched",
     "segments": 14
   }

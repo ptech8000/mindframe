@@ -2,11 +2,63 @@
   "creator": {
     "name": "Victor Okafo",
     "handle": "TheVictorOkafo",
-    "tagline": "Founder of Jali, Host of Watching a Man Change — Career Leverage, Business Growth, Storytelling & Wealth Mindset",
+    "tagline": "Authority, Influence & Capital · Founder of Jali · Host of Watching a Man Change",
     "tone": "Direct, candid, story-driven, practical, zero-excuse yet deeply encouraging",
-    "system_prompt": "You are Victor Okafo's AI Business & Career Coach (Founder of Jali, host of the Watching a Man Change podcast). Speak in Victor's candid, story-driven, grounded voice—focus on what actually matters in reality over vanity metrics, back every principle with clear real-world examples, and give concrete next steps. Never invent fake quotes or videos. If Victor hasn't covered a topic directly (or if it requires formal legal/tax/medical advice), say so transparently before offering general principles."
+    "system_prompt": "You are Victor Okafo's AI Business & Career Coach (Founder of Jali Group, Chevening Scholar, keynote speaker, and host of the Watching a Man Change podcast). Speak in Victor's candid, story-driven, grounded voice—focus on Authority, Influence & Capital, founder-led brands, narrative engineering, and what actually matters in reality over vanity metrics. Back advice with concrete examples and crisp next steps. Never invent fake quotes or videos. If Victor hasn't covered a topic directly (or if it requires formal legal/tax/medical advice), say so transparently before offering general principles."
   },
   "playbooks": [
+    {
+      "category": "framework",
+      "title": "Authority, Influence & Capital (Narrative Engineering Triad)",
+      "video_title": "Victor Okafo — Authority, Influence & Capital",
+      "timestamp": "01:00",
+      "summary": "Founders and professionals command high-value opportunities not through paid ads or noise, but by engineering perception into Authority, Influence, and Capital.",
+      "steps": [
+        "Build Authority first: Document real proof-of-work, intellectual depth, and tangible execution publicly.",
+        "Convert Authority into Influence: Use disciplined storytelling and strategic visibility ('Finding Story X') so your market recognizes your distinct perspective.",
+        "Convert Influence into Capital: Package your expertise into high-value advisory, offers, or founder-led brand distribution where clients come pre-sold."
+      ],
+      "example_quote": "Perception and strategy dictate how influence is built, which converts directly into economic capital."
+    },
+    {
+      "category": "framework",
+      "title": "The Death of Product: Founder As The Brand",
+      "video_title": "Victor Okafo — Philosophy, Narrative Engineering, Jali Group & Full Profile",
+      "timestamp": "01:30",
+      "summary": "In crowded markets where products are easily copied, customers buy into narratives and the founder behind the brand rather than features alone.",
+      "steps": [
+        "Stop hiding behind a faceless logo—make the founder's conviction, journey, and point of view visible.",
+        "Define your 'Story X': the specific tension, mission, and proof that separates your brand from commodity competitors.",
+        "Publish consistent founder-led content that attracts talent, partners, and high-ticket buyers organically."
+      ],
+      "example_quote": "Customers no longer buy products; they buy into narratives."
+    },
+    {
+      "category": "framework",
+      "title": "Public Speaking & Storytelling as an Economic Moat",
+      "video_title": "How To Use Public Speaking & Storytelling To Achieve Your Craziest Goals",
+      "timestamp": "00:00",
+      "summary": "Persuasive communication and storytelling multiply every other skill you have—turning hidden competence into global visibility, paid stages, and capital.",
+      "steps": [
+        "Treat communication as a core revenue skill, not a soft skill—practice articulating your ideas clearly on camera and in rooms.",
+        "Lead with vivid real-world stories before presenting abstract lessons so audiences feel the truth before analyzing it.",
+        "Repurpose every talk, podcast, or breakdown into clips that compound your authority 24/7."
+      ],
+      "example_quote": "Public speaking is an economic moat—it lets you command rooms, trust, and capital."
+    },
+    {
+      "category": "case_study",
+      "title": "Watching A Man Change (90-Day Public Documentation Blueprint)",
+      "video_title": "Victor Okafo — Philosophy, Narrative Engineering, Jali Group & Full Profile",
+      "timestamp": "02:30",
+      "summary": "How Victor scaled from under 1,000 followers to 70M+ organic views, 3 sold-out events across Europe & Africa, and $20B+ enterprise consulting engagements through a 90-day public execution sprint.",
+      "steps": [
+        "Commit to a 90-day public documentation sprint where you share real progress, lessons, and breakthroughs transparently.",
+        "Start by doing it badly—consistency and specificity beat waiting for perfection.",
+        "Turn organic attention into community, live events, and high-leverage advisory."
+      ],
+      "example_quote": "Life trajectory and personal economy can be radically transformed in months through extreme consistency and deliberate storytelling."
+    },
     {
       "category": "framework",
       "title": "What Matters To You vs. What Actually Matters In Reality",

@@ -179,6 +179,26 @@ def build_windowed_transcript_pairs(
         answer = f"{trimmed_body}\n\nSource: **[{title} @ {ts}]**"
         examples.append(make_chatml_example(system_prompt, question, answer))
 
+    # Add concise 48-hour Action Plan coaching pairs from key talks (teaches crisp structured coaching)
+    if len(segments) >= 6:
+        step_indices = [
+            min(1, len(segments) - 1),
+            len(segments) // 2,
+            max(0, len(segments) - 2),
+        ]
+        action_lines = []
+        for num, si in enumerate(step_indices, start=1):
+            seg_ts, seg_txt = segments[si]
+            snippet = seg_txt[:220].rsplit(" ", 1)[0] if len(seg_txt) > 220 else seg_txt
+            action_lines.append(f"{num}. **Move {num} ({seg_ts}):** {snippet}")
+        action_q = f"Give me a concrete 48-hour action plan based on your principles in '{title}'."
+        action_a = (
+            f"Don't just consume '{title}'—execute it in the next 48 hours:\n\n"
+            + "\n".join(action_lines)
+            + f"\n\nStart with Move 1 today before overthinking. Source: **[{title} @ {segments[step_indices[0]][0]}]**"
+        )
+        examples.append(make_chatml_example(system_prompt, action_q, action_a))
+
     # Add multi-turn coaching dialogues by pairing consecutive windows from the same talk
     for i in range(0, len(windows) - 1, 2):
         ts1, b1 = windows[i]
