@@ -8,10 +8,14 @@ import {
   Briefcase,
   CheckCircle2,
   ExternalLink,
+  MessageSquare,
   PlayCircle,
+  Plus,
   Sparkles,
   Square,
+  Trash2,
   UserCheck,
+  X,
 } from "lucide-react";
 import type { BusinessProfileRecord, CreatorRecord } from "@/db/demo-data";
 import type { VideoCitation } from "@/lib/ai/retrieval";
@@ -20,8 +24,13 @@ interface CoachWorkspaceProps {
   creator: CreatorRecord;
   approvedPlaybookCount: number;
   videoCount: number;
-  storageMode: "postgres" | "memory";
-  llmProvider: "ollama" | "gemini" | "demo";
+}
+
+interface SavedThread {
+  id: string;
+  title: string;
+  updatedAt: string;
+  messages: UIMessage[];
 }
 
 const STARTER_PROMPTS = [
@@ -40,6 +49,7 @@ const EMPTY_PROFILE: BusinessProfileRecord = {
 };
 
 const PROFILE_STORAGE_KEY = "mindframe_business_profile_v1";
+const THREADS_STORAGE_KEY = "mindframe_chat_threads_v1";
 
 function renderFormattedText(text: string) {
   const lines = text.split("\n");
@@ -108,18 +118,32 @@ function extractCitations(message: UIMessage): VideoCitation[] {
   return citations;
 }
 
+function getFirstUserTitle(msgs: UIMessage[]): string {
+  const firstUser = msgs.find((m) => m.role === "user");
+  if (!firstUser) return "New coaching chat";
+  const text = firstUser.parts
+    .filter((p): p is { type: "text"; text: string } => p.type === "text")
+    .map((p) => p.text)
+    .join(" ")
+    .trim();
+  return text.length > 42 ? `${text.slice(0, 42)}...` : text || "New coaching chat";
+}
+
 export function CoachWorkspace({
   creator,
   approvedPlaybookCount,
   videoCount,
-  storageMode,
-  llmProvider,
 }: CoachWorkspaceProps) {
   const [profile, setProfile] = useState<BusinessProfileRecord>(EMPTY_PROFILE);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [profileSaved, setProfileSaved] = useState(false);
+  const [threads, setThreads] = useState<SavedThread[]>([]);
+  const [activeThreadId, setActiveThreadId] = useState<string>(() => `thr_${Date.now()}`);
   const [input, setInput] = useState("");
   const profileRef = useRef(profile);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+
+  const hasProfileData = Object.values(profile).some((v) => v.trim().length > 0);
 
   useEffect(() => {
     profileRef.current = profile;
@@ -127,10 +151,15 @@ export function CoachWorkspace({
 
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem(PROFILE_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Partial<BusinessProfileRecord>;
+      const savedProfile = window.localStorage.getItem(PROFILE_STORAGE_KEY);
+      if (savedProfile) {
+        const parsed = JSON.parse(savedProfile) as Partial<BusinessProfileRecord>;
         setProfile({ ...EMPTY_PROFILE, ...parsed });
+      }
+      const savedThreads = window.localStorage.getItem(THREADS_STORAGE_KEY);
+      if (savedThreads) {
+        const parsed = JSON.parse(savedThreads) as SavedThread[];
+        if (Array.isArray(parsed)) setThreads(parsed);
       }
     } catch {
       // ignore localStorage errors
@@ -143,14 +172,14 @@ export function CoachWorkspace({
         api: "/api/chat",
         body: () => ({
           creatorId: creator.id,
-          sessionKey: "web_session_default",
+          sessionKey: activeThreadId,
           businessProfile: profileRef.current,
         }),
       }),
-    [creator.id]
+    [creator.id, activeThreadId]
   );
 
-  const { messages, sendMessage, status, stop, error } = useChat({
+  const { messages, setMessages, sendMessage, status, stop, error } = useChat({
     transport,
   });
 
@@ -160,13 +189,66 @@ export function CoachWorkspace({
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isBusy]);
 
-  const handleSaveProfile = () => {
+  // Persist current thread in localStorage whenever messages settle
+  useEffect(() => {
+    if (messages.length === 0 || isBusy) return;
+    setThreads((prev) => {
+      const updated: SavedThread = {
+        id: activeThreadId,
+        title: getFirstUserTitle(messages),
+        updatedAt: new Date().toISOString(),
+        messages,
+      };
+      const next = [updated, ...prev.filter((t) => t.id !== activeThreadId)].slice(0, 20);
+      try {
+        window.localStorage.setItem(THREADS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore quota errors
+      }
+      return next;
+    });
+  }, [messages, isBusy, activeThreadId]);
+
+  const handleNewChat = () => {
+    if (isBusy) stop();
+    setActiveThreadId(`thr_${Date.now()}`);
+    setMessages([]);
+    setInput("");
+  };
+
+  const handleSelectThread = (thread: SavedThread) => {
+    if (isBusy) stop();
+    setActiveThreadId(thread.id);
+    setMessages(thread.messages);
+  };
+
+  const handleDeleteThread = (e: React.MouseEvent, threadId: string) => {
+    e.stopPropagation();
+    setThreads((prev) => {
+      const next = prev.filter((t) => t.id !== threadId);
+      try {
+        window.localStorage.setItem(THREADS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+    if (threadId === activeThreadId) {
+      handleNewChat();
+    }
+  };
+
+  const handleSaveProfile = (e: React.FormEvent) => {
+    e.preventDefault();
     try {
       window.localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
       setProfileSaved(true);
-      setTimeout(() => setProfileSaved(false), 2000);
+      setTimeout(() => {
+        setProfileSaved(false);
+        setProfileModalOpen(false);
+      }, 900);
     } catch {
-      // ignore
+      setProfileModalOpen(false);
     }
   };
 
@@ -184,13 +266,62 @@ export function CoachWorkspace({
   };
 
   return (
-    <div className="mx-auto grid min-h-[calc(100vh-3.5rem)] max-w-7xl grid-cols-1 lg:grid-cols-[320px_1fr]">
-      {/* Left Sidebar: Creator Info + Business Profile Memory */}
-      <aside className="border-b border-zinc-800/80 bg-zinc-950/60 p-4 sm:p-5 lg:border-r lg:border-b-0">
-        {/* Creator Identity */}
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white shadow-lg shadow-indigo-500/20">
+    <div className="mx-auto grid h-[calc(100vh-3.5rem)] max-w-7xl grid-cols-1 lg:grid-cols-[260px_1fr]">
+      {/* Slim ChatGPT-Style Left Sidebar */}
+      <aside className="hidden flex-col justify-between border-r border-zinc-800/80 bg-zinc-950/70 p-3 lg:flex">
+        <div className="flex min-h-0 flex-1 flex-col">
+          <button
+            type="button"
+            onClick={handleNewChat}
+            className="flex w-full items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 px-3 py-2.5 text-xs font-medium text-zinc-100 transition hover:bg-zinc-800"
+          >
+            <Plus className="h-4 w-4 text-zinc-400" />
+            New chat
+          </button>
+
+          {/* Chat History */}
+          <div className="mt-4 flex-1 overflow-y-auto">
+            <div className="px-2 pb-1.5 text-[11px] font-medium text-zinc-500">Recent chats</div>
+            {threads.length === 0 ? (
+              <p className="px-2 text-xs text-zinc-600">Your coaching sessions appear here.</p>
+            ) : (
+              <div className="space-y-0.5">
+                {threads.map((thread) => {
+                  const isActive = thread.id === activeThreadId && messages.length > 0;
+                  return (
+                    <div
+                      key={thread.id}
+                      onClick={() => handleSelectThread(thread)}
+                      className={`group flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs transition ${
+                        isActive
+                          ? "bg-zinc-800/90 text-white"
+                          : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
+                      }`}
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <MessageSquare className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                        <span className="truncate">{thread.title}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => handleDeleteThread(e, thread.id)}
+                        className="opacity-0 transition hover:text-red-400 group-hover:opacity-100"
+                        title="Delete chat"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Bottom: Compact Creator Card + Personalize Button */}
+        <div className="mt-3 space-y-2 border-t border-zinc-800/80 pt-3">
+          <div className="flex items-center gap-2.5 rounded-xl bg-zinc-900/50 px-2.5 py-2">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 text-xs font-bold text-white">
               {creator.name
                 .split(" ")
                 .map((n) => n[0])
@@ -198,134 +329,67 @@ export function CoachWorkspace({
                 .slice(0, 2)}
             </div>
             <div className="min-w-0">
-              <h1 className="truncate text-sm font-semibold text-white">{creator.name}</h1>
-              <p className="truncate text-xs text-indigo-400">@{creator.handle}</p>
+              <div className="truncate text-xs font-semibold text-white">{creator.name}</div>
+              <div className="truncate text-[11px] text-zinc-400">
+                {videoCount} videos · {approvedPlaybookCount} playbooks
+              </div>
             </div>
           </div>
 
-          <p className="mt-3 text-xs leading-relaxed text-zinc-400">{creator.tagline}</p>
-
-          <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
-            <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-zinc-300">
-              {videoCount} videos
-            </span>
-            <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-emerald-300 ring-1 ring-emerald-500/20">
-              {approvedPlaybookCount} playbooks
-            </span>
-            <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-zinc-400">
-              {storageMode === "postgres" ? "pgvector" : "demo store"}
-            </span>
-            <span className="rounded-md bg-zinc-800 px-2 py-0.5 text-zinc-400">
-              {llmProvider === "ollama"
-                ? "Ollama Local"
-                : llmProvider === "gemini"
-                  ? "Gemini Live"
-                  : "Demo LLM"}
-            </span>
-          </div>
-        </div>
-
-        {/* Business Profile Memory */}
-        <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-semibold text-zinc-200">
+          <button
+            type="button"
+            onClick={() => setProfileModalOpen(true)}
+            className="flex w-full items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/40 px-3 py-2 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:bg-zinc-900 hover:text-white"
+          >
+            <span className="flex items-center gap-2">
               <Briefcase className="h-3.5 w-3.5 text-indigo-400" />
-              Your Business Profile
-            </div>
-            {profileSaved && (
-              <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400">
-                <CheckCircle2 className="h-3 w-3" /> Saved
-              </span>
+              Personalize coach
+            </span>
+            {hasProfileData && (
+              <span
+                className="h-2 w-2 rounded-full bg-emerald-400"
+                title="Business profile saved"
+              />
             )}
-          </div>
-          <p className="mt-1 text-[11px] text-zinc-500">
-            Injected into every coaching session so scripts and math fit your exact business.
-          </p>
-
-          <div className="mt-3 space-y-2.5">
-            <div>
-              <label className="mb-1 block text-[11px] font-medium text-zinc-400">
-                Business Type
-              </label>
-              <input
-                value={profile.businessType}
-                onChange={(e) => setProfile((p) => ({ ...p, businessType: e.target.value }))}
-                placeholder="e.g., B2B Webflow Agency"
-                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-indigo-500 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-[11px] font-medium text-zinc-400">
-                Target Audience
-              </label>
-              <input
-                value={profile.targetAudience}
-                onChange={(e) => setProfile((p) => ({ ...p, targetAudience: e.target.value }))}
-                placeholder="e.g., Seed-stage SaaS founders"
-                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-indigo-500 focus:outline-none"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="mb-1 block text-[11px] font-medium text-zinc-400">Budget</label>
-                <input
-                  value={profile.monthlyBudget}
-                  onChange={(e) => setProfile((p) => ({ ...p, monthlyBudget: e.target.value }))}
-                  placeholder="$1k/mo"
-                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-indigo-500 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-medium text-zinc-400">Stage</label>
-                <input
-                  value={profile.stage}
-                  onChange={(e) => setProfile((p) => ({ ...p, stage: e.target.value }))}
-                  placeholder="$10k MRR"
-                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-indigo-500 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-[11px] font-medium text-zinc-400">
-                90-Day Goal
-              </label>
-              <input
-                value={profile.primaryGoal}
-                onChange={(e) => setProfile((p) => ({ ...p, primaryGoal: e.target.value }))}
-                placeholder="e.g., Close 4 $4k/mo retainers"
-                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-indigo-500 focus:outline-none"
-              />
-            </div>
-
-            <button
-              type="button"
-              onClick={handleSaveProfile}
-              className="w-full rounded-lg bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-zinc-700"
-            >
-              Save Profile Memory
-            </button>
-          </div>
+          </button>
         </div>
       </aside>
 
-      {/* Main Chat Canvas */}
-      <section className="flex h-[calc(100vh-3.5rem)] flex-col">
+      {/* Clean Centered ChatGPT-Style Chat Canvas */}
+      <section className="flex h-full min-h-0 flex-col">
+        {/* Mobile compact bar */}
+        <div className="flex items-center justify-between border-b border-zinc-800/80 px-4 py-2 lg:hidden">
+          <button
+            type="button"
+            onClick={handleNewChat}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-200"
+          >
+            <Plus className="h-3.5 w-3.5" /> New chat
+          </button>
+          <button
+            type="button"
+            onClick={() => setProfileModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-300"
+          >
+            <Briefcase className="h-3.5 w-3.5 text-indigo-400" />
+            Personalize
+            {hasProfileData && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />}
+          </button>
+        </div>
+
         <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-8">
           {messages.length === 0 ? (
-            <div className="mx-auto flex max-w-2xl flex-col items-center justify-center py-10 text-center">
+            <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center py-8 text-center">
               <div className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-300">
                 <Sparkles className="h-3.5 w-3.5" />
-                Trained on {creator.name}&apos;s video frameworks
+                Trained on {videoCount} videos by {creator.name}
               </div>
-              <h2 className="mt-4 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-                Ask {creator.name}&apos;s AI Business Coach
-              </h2>
-              <p className="mt-2 max-w-lg text-sm text-zinc-400">
-                Every answer is grounded in approved playbooks and cites exact video timestamps so
-                you can verify the framework straight from the source.
+              <h1 className="mt-4 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+                What are we working on today?
+              </h1>
+              <p className="mt-2 max-w-md text-sm text-zinc-400">
+                Ask about pricing, leverage, storytelling, or bouncing back — every answer cites
+                exact timestamps from {creator.name}&apos;s talks.
               </p>
 
               <div className="mt-8 grid w-full grid-cols-1 gap-2.5 text-left sm:grid-cols-2">
@@ -334,7 +398,7 @@ export function CoachWorkspace({
                     key={prompt}
                     type="button"
                     onClick={() => handleStarterClick(prompt)}
-                    className="group rounded-xl border border-zinc-800 bg-zinc-900/50 p-3.5 text-xs leading-relaxed text-zinc-300 transition hover:border-indigo-500/50 hover:bg-zinc-900 hover:text-white"
+                    className="rounded-2xl border border-zinc-800/90 bg-zinc-900/45 p-3.5 text-xs leading-relaxed text-zinc-300 transition hover:border-zinc-700 hover:bg-zinc-900 hover:text-white"
                   >
                     <span className="line-clamp-3">{prompt}</span>
                   </button>
@@ -359,8 +423,8 @@ export function CoachWorkspace({
                     <div
                       className={`max-w-[90%] rounded-2xl px-4 py-3 ${
                         isUser
-                          ? "bg-indigo-600 text-sm text-white"
-                          : "w-full border border-zinc-800/90 bg-zinc-900/60"
+                          ? "bg-zinc-800 text-sm text-white"
+                          : "w-full border border-zinc-800/80 bg-zinc-900/50"
                       }`}
                     >
                       {!isUser && (
@@ -376,7 +440,6 @@ export function CoachWorkspace({
                       )}
                     </div>
 
-                    {/* Video Timestamp Citation Cards */}
                     {citations.length > 0 && (
                       <div className="mt-2.5 grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
                         {citations.map((cit) => (
@@ -426,7 +489,7 @@ export function CoachWorkspace({
               {isBusy && (
                 <div className="flex items-center gap-2 text-xs text-zinc-400">
                   <span className="h-2 w-2 animate-pulse rounded-full bg-indigo-400" />
-                  Retrieving playbooks &amp; coaching...
+                  Retrieving {creator.name}&apos;s talks &amp; coaching...
                 </div>
               )}
 
@@ -441,9 +504,12 @@ export function CoachWorkspace({
           )}
         </div>
 
-        {/* Composer */}
-        <div className="border-t border-zinc-800/80 bg-zinc-950/90 p-4">
-          <form onSubmit={handleSubmit} className="mx-auto flex max-w-3xl items-end gap-2">
+        {/* ChatGPT-Style Pill Composer */}
+        <div className="px-4 pb-4 pt-2 sm:px-8">
+          <form
+            onSubmit={handleSubmit}
+            className="mx-auto flex max-w-3xl items-end gap-2 rounded-3xl border border-zinc-800 bg-zinc-900/90 px-4 py-2.5 shadow-lg shadow-black/40 focus-within:border-zinc-700"
+          >
             <textarea
               rows={1}
               value={input}
@@ -454,23 +520,23 @@ export function CoachWorkspace({
                   handleSubmit(e);
                 }
               }}
-              placeholder={`Ask ${creator.name}'s AI Coach about pricing, cold outreach, or objections...`}
-              className="max-h-36 flex-1 resize-none rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-indigo-500 focus:outline-none"
+              placeholder={`Message ${creator.name} AI Coach...`}
+              className="max-h-36 flex-1 resize-none bg-transparent py-1.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
             />
             {isBusy ? (
               <button
                 type="button"
                 onClick={() => stop()}
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zinc-800 text-zinc-200 transition hover:bg-zinc-700"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-700 text-white transition hover:bg-zinc-600"
                 title="Stop generating"
               >
-                <Square className="h-4 w-4" />
+                <Square className="h-3.5 w-3.5" />
               </button>
             ) : (
               <button
                 type="submit"
                 disabled={!input.trim()}
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-zinc-950 transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-30"
                 title="Send message"
               >
                 <ArrowUp className="h-4 w-4" />
@@ -479,6 +545,111 @@ export function CoachWorkspace({
           </form>
         </div>
       </section>
+
+      {/* Personalize Coach (Custom Instructions) Modal */}
+      {profileModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <form
+            onSubmit={handleSaveProfile}
+            className="relative w-full max-w-md rounded-3xl border border-zinc-800 bg-zinc-900 p-6 shadow-2xl shadow-black/70"
+          >
+            <button
+              type="button"
+              onClick={() => setProfileModalOpen(false)}
+              className="absolute right-4 top-4 rounded-full p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
+              aria-label="Close"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="flex items-center gap-2 text-base font-semibold text-white">
+              <Briefcase className="h-4 w-4 text-indigo-400" />
+              Personalize Your Coach
+            </div>
+            <p className="mt-1 text-xs text-zinc-400">
+              Optional — share your business context so {creator.name}&apos;s advice, scripts, and
+              pricing math fit your exact situation.
+            </p>
+
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-zinc-300">Business Type</label>
+                <input
+                  value={profile.businessType}
+                  onChange={(e) => setProfile((p) => ({ ...p, businessType: e.target.value }))}
+                  placeholder="e.g., B2B Webflow Agency"
+                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-white focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-zinc-300">
+                  Target Audience
+                </label>
+                <input
+                  value={profile.targetAudience}
+                  onChange={(e) => setProfile((p) => ({ ...p, targetAudience: e.target.value }))}
+                  placeholder="e.g., Seed-stage SaaS founders"
+                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-white focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-zinc-300">Budget</label>
+                  <input
+                    value={profile.monthlyBudget}
+                    onChange={(e) => setProfile((p) => ({ ...p, monthlyBudget: e.target.value }))}
+                    placeholder="$1k/mo"
+                    className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-white focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-zinc-300">Stage</label>
+                  <input
+                    value={profile.stage}
+                    onChange={(e) => setProfile((p) => ({ ...p, stage: e.target.value }))}
+                    placeholder="$10k MRR"
+                    className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-white focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-zinc-300">90-Day Goal</label>
+                <input
+                  value={profile.primaryGoal}
+                  onChange={(e) => setProfile((p) => ({ ...p, primaryGoal: e.target.value }))}
+                  placeholder="e.g., Close 4 $4k/mo retainers"
+                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-white focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setProfileModalOpen(false)}
+                className="rounded-full px-4 py-2 text-xs font-medium text-zinc-400 hover:text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200"
+              >
+                {profileSaved ? (
+                  <>
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Saved
+                  </>
+                ) : (
+                  "Save profile"
+                )}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

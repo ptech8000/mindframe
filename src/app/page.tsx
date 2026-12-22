@@ -1,6 +1,5 @@
 import { DEFAULT_CREATOR_ID } from "@/db/demo-data";
-import { getCreator, getStorageMode, listPlaybooks, listVideos } from "@/db/store";
-import { getActiveLlmProvider } from "@/lib/ai/models";
+import { getCreator, listPlaybooks, listVideos } from "@/db/store";
 import { CoachWorkspace } from "@/components/CoachWorkspace";
 
 export const dynamic = "force-dynamic";
@@ -17,8 +16,6 @@ export default async function HomePage() {
       creator={creator}
       approvedPlaybookCount={approvedPlaybooks.length}
       videoCount={videos.length}
-      storageMode={getStorageMode()}
-      llmProvider={getActiveLlmProvider()}
     />
   );
 }
