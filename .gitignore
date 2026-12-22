@@ -30,4 +30,5 @@ public/uploads/
 *.bin
 training/Modelfile
 training/outputs/
+.mindframe-users.json
 

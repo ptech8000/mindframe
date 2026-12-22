@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BrainCircuit, MessageSquareText, SlidersHorizontal, Wrench } from "lucide-react";
+import { getSessionUser } from "@/lib/auth";
+import { HeaderAuthControls } from "@/components/HeaderAuthControls";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -9,11 +11,21 @@ export const metadata: Metadata = {
     "Turn a creator's video library into an interactive, grounded AI Business Coach with video timestamp citations.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const session = await getSessionUser();
+  const initialUser = session
+    ? {
+        id: session.userId,
+        email: session.email,
+        name: session.name,
+        role: session.role,
+      }
+    : null;
+
   return (
     <html lang="en" className="dark">
       <body className="min-h-screen bg-zinc-950 text-zinc-100 antialiased selection:bg-indigo-500/30">
@@ -53,6 +65,9 @@ export default function RootLayout({
                 <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-400" />
                 Creator Studio
               </Link>
+              <div className="ml-2 border-l border-zinc-800 pl-3">
+                <HeaderAuthControls initialUser={initialUser} />
+              </div>
             </nav>
           </div>
         </header>
