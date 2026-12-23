@@ -177,6 +177,16 @@ def import_social_exports() -> int:
                             posts.append(text)
             elif ext == ".json":
                 data = json.loads(file_path.read_text(encoding="utf-8", errors="replace"))
+                # Support official TikTok Data Export (`user_data_tiktok.json` -> Video.Videos.VideoList)
+                if isinstance(data, dict) and isinstance(data.get("Video"), dict):
+                    vid_list = data.get("Video", {}).get("Videos", {}).get("VideoList", [])
+                    if isinstance(vid_list, list):
+                        for item in vid_list:
+                            if isinstance(item, dict):
+                                desc = str(item.get("Desc") or item.get("desc") or "").strip()
+                                date = str(item.get("Date") or "").strip()
+                                if len(desc) >= 25:
+                                    posts.append(f"{desc}" + (f" ({date})" if date else ""))
                 items = data if isinstance(data, list) else data.get("posts", data.get("items", []))
                 if isinstance(items, list):
                     for item in items:
@@ -188,6 +198,7 @@ def import_social_exports() -> int:
                                 or item.get("caption")
                                 or item.get("content")
                                 or item.get("full_text")
+                                or item.get("Desc")
                                 or ""
                             ).strip()
                             if len(text) >= 40:
