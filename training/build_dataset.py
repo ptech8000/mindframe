@@ -315,6 +315,24 @@ def main() -> None:
         else:
             examples.extend(build_windowed_transcript_pairs(creator, title, segments))
 
+    # Include human-verified self-improvement feedback examples (weighted 2x!)
+    feedback_sft = OUT_DIR / "feedback_sft.jsonl"
+    if feedback_sft.exists():
+        fb_count = 0
+        for line in feedback_sft.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                fb_obj = json.loads(line)
+                if isinstance(fb_obj, dict) and isinstance(fb_obj.get("messages"), list):
+                    examples.append(fb_obj)
+                    fb_count += 1
+            except json.JSONDecodeError:
+                continue
+        if fb_count:
+            print(f"  Included {fb_count} verified self-improvement feedback example(s).")
+
     # Deduplicate by user message
     seen: set[str] = set()
     unique_examples: list[dict[str, Any]] = []

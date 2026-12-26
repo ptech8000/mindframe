@@ -127,7 +127,9 @@ def save_as_transcript(prefix: str, title: str, url: str, paragraphs: list[str])
     if not paragraphs:
         return None
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    slug = slugify(f"{urllib.parse.urlparse(url).netloc}_{urllib.parse.urlparse(url).path or 'home'}")
+    parsed_u = urllib.parse.urlparse(url)
+    slug_source = f"{parsed_u.netloc}_{parsed_u.path}_{parsed_u.fragment or slugify(title, 32)}"
+    slug = slugify(slug_source, max_len=64)
     out_path = OUT_DIR / f"{prefix}_{slug}.txt"
 
     lines = [
@@ -152,7 +154,7 @@ def import_social_exports() -> int:
 
     imported = 0
     for file_path in sorted(SOCIAL_DIR.iterdir()):
-        if not file_path.is_file():
+        if not file_path.is_file() or file_path.name.lower() == "readme.md":
             continue
         ext = file_path.suffix.lower()
         posts: list[str] = []
@@ -177,6 +179,39 @@ def import_social_exports() -> int:
                             posts.append(text)
             elif ext == ".json":
                 data = json.loads(file_path.read_text(encoding="utf-8", errors="replace"))
+                # Support Mindframe / Live-Caption Notes JSON (`notes: [{title, note, word_count, status}]`)
+                if isinstance(data, dict) and isinstance(data.get("notes"), list):
+                    by_title: dict[str, dict] = {}
+                    for item in data["notes"]:
+                        if not isinstance(item, dict):
+                            continue
+                        text = str(item.get("note") or "").strip()
+                        wc = int(item.get("word_count") or len(text.split()))
+                        if wc < 60 or len(text) < 250:
+                            continue
+                        title = str(item.get("title") or "TikTok Note").strip()
+                        key = re.sub(r"\s+", " ", title.lower())
+                        # Keep the longest version when duplicate titles exist (e.g. partial vs finalized)
+                        if key not in by_title or len(text) > len(str(by_title[key].get("note") or "")):
+                            by_title[key] = item
+                    for item in by_title.values():
+                        title = str(item.get("title") or "TikTok Talk").strip()
+                        note_text = str(item.get("note") or "").strip()
+                        paras = [p.strip() for p in re.split(r"\n{2,}", note_text) if len(p.strip()) >= 25]
+                        if not paras:
+                            paras = [note_text]
+                        platform = str(item.get("platform") or "tiktok").lower()
+                        note_id = str(item.get("id") or slugify(title))
+                        out = save_as_transcript(
+                            f"social_{platform}",
+                            f"TikTok — {title}",
+                            f"https://www.tiktok.com/@thevictorokafo#{note_id}",
+                            paras,
+                        )
+                        if out:
+                            imported += 1
+                    print(f"  [social] Imported {len(by_title)} unique TikTok talks from {file_path.name}")
+                    continue
                 # Support official TikTok Data Export (`user_data_tiktok.json` -> Video.Videos.VideoList)
                 if isinstance(data, dict) and isinstance(data.get("Video"), dict):
                     vid_list = data.get("Video", {}).get("Videos", {}).get("VideoList", [])

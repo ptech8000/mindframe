@@ -31,4 +31,5 @@ public/uploads/
 training/Modelfile
 training/outputs/
 .mindframe-users.json
+.mindframe-feedback.json
 

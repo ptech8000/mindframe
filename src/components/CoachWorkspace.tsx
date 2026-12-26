@@ -13,6 +13,8 @@ import {
   Plus,
   Sparkles,
   Square,
+  ThumbsDown,
+  ThumbsUp,
   Trash2,
   UserCheck,
   X,
@@ -140,6 +142,10 @@ export function CoachWorkspace({
   const [threads, setThreads] = useState<SavedThread[]>([]);
   const [activeThreadId, setActiveThreadId] = useState<string>(() => `thr_${Date.now()}`);
   const [input, setInput] = useState("");
+  const [feedbackMap, setFeedbackMap] = useState<Record<string, "up" | "down">>({});
+  const [correctingId, setCorrectingId] = useState<string | null>(null);
+  const [correctionText, setCorrectionText] = useState("");
+  const [feedbackNotice, setFeedbackNotice] = useState<Record<string, string>>({});
   const profileRef = useRef(profile);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -263,6 +269,65 @@ export function CoachWorkspace({
   const handleStarterClick = (prompt: string) => {
     if (isBusy) return;
     sendMessage({ text: prompt });
+  };
+
+  const getPrecedingUserText = (msgIndex: number): string => {
+    for (let i = msgIndex - 1; i >= 0; i--) {
+      if (messages[i].role === "user") {
+        return messages[i].parts
+          .filter((p): p is { type: "text"; text: string } => p.type === "text")
+          .map((p) => p.text)
+          .join(" ")
+          .trim();
+      }
+    }
+    return "";
+  };
+
+  const handleFeedback = async (
+    messageId: string,
+    msgIndex: number,
+    rating: "up" | "down",
+    answerText: string,
+    correction?: string
+  ) => {
+    const question = getPrecedingUserText(msgIndex);
+    setFeedbackMap((prev) => ({ ...prev, [messageId]: rating }));
+
+    if (rating === "down" && correction === undefined) {
+      setCorrectingId(messageId);
+      setCorrectionText("");
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          creatorId: creator.id,
+          rating,
+          question,
+          answer: answerText,
+          correction,
+        }),
+      });
+      if (res.ok) {
+        setCorrectingId(null);
+        setCorrectionText("");
+        setFeedbackNotice((prev) => ({
+          ...prev,
+          [messageId]:
+            rating === "up"
+              ? "Saved to self-improvement training set"
+              : correction
+                ? "Learned immediately & queued for next fine-tune"
+                : "Feedback logged",
+        }));
+      }
+    } catch {
+      // ignore network error
+    }
   };
 
   return (
@@ -407,13 +472,14 @@ export function CoachWorkspace({
             </div>
           ) : (
             <div className="mx-auto max-w-3xl space-y-6">
-              {messages.map((message) => {
+              {messages.map((message, msgIndex) => {
                 const isUser = message.role === "user";
                 const textContent = message.parts
                   .filter((p): p is { type: "text"; text: string } => p.type === "text")
                   .map((p) => p.text)
                   .join("");
                 const citations = isUser ? [] : extractCitations(message);
+                const rated = feedbackMap[message.id];
 
                 return (
                   <div
@@ -436,7 +502,84 @@ export function CoachWorkspace({
                       {isUser ? (
                         <p className="whitespace-pre-wrap text-sm">{textContent}</p>
                       ) : (
-                        renderFormattedText(textContent)
+                        <>
+                          {renderFormattedText(textContent)}
+
+                          {/* ChatGPT-style 👍 / 👎 Self-Improvement Controls */}
+                          {!isBusy && textContent.length > 0 && (
+                            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-zinc-800/70 pt-2.5">
+                              <button
+                                type="button"
+                                onClick={() => handleFeedback(message.id, msgIndex, "up", textContent)}
+                                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] transition ${
+                                  rated === "up"
+                                    ? "bg-emerald-500/15 text-emerald-300"
+                                    : "text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200"
+                                }`}
+                                title="Good coaching reply — save for future training"
+                              >
+                                <ThumbsUp className="h-3 w-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleFeedback(message.id, msgIndex, "down", textContent)}
+                                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] transition ${
+                                  rated === "down"
+                                    ? "bg-amber-500/15 text-amber-300"
+                                    : "text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200"
+                                }`}
+                                title="Improve this answer"
+                              >
+                                <ThumbsDown className="h-3 w-3" />
+                              </button>
+                              {feedbackNotice[message.id] && (
+                                <span className="text-[11px] text-emerald-400">
+                                  {feedbackNotice[message.id]}
+                                </span>
+                              )}
+                            </div>
+                          )}
+
+                          {correctingId === message.id && (
+                            <div className="mt-2.5 space-y-2 rounded-xl border border-zinc-800 bg-zinc-950/90 p-3">
+                              <div className="text-[11px] font-medium text-zinc-300">
+                                Teach the coach how Victor should answer this (learns immediately +
+                                trains next version):
+                              </div>
+                              <textarea
+                                rows={2}
+                                value={correctionText}
+                                onChange={(e) => setCorrectionText(e.target.value)}
+                                placeholder="Write the better coaching advice or correction..."
+                                className="w-full rounded-lg border border-zinc-800 bg-zinc-900 p-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-indigo-500 focus:outline-none"
+                              />
+                              <div className="flex justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setCorrectingId(null)}
+                                  className="rounded-lg px-2.5 py-1 text-[11px] text-zinc-400 hover:text-white"
+                                >
+                                  Cancel
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleFeedback(
+                                      message.id,
+                                      msgIndex,
+                                      "down",
+                                      textContent,
+                                      correctionText
+                                    )
+                                  }
+                                  className="rounded-lg bg-white px-3 py-1 text-[11px] font-semibold text-zinc-950 hover:bg-zinc-200"
+                                >
+                                  Save &amp; Teach Coach
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </>
                       )}
                     </div>
 
