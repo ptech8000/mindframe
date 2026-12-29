@@ -75,37 +75,17 @@ export async function POST(req: Request) {
     // 1. $0 Local Fine-Tuned Model via Ollama (e.g. OLLAMA_MODEL=victor-coach)
     if (isOllamaConfigured()) {
       const { baseUrl, model } = getOllamaConfig();
-      const ollamaMessages = [
-        { role: "system", content: systemPrompt },
-        ...messages
-          .filter((m) => m.role === "user" || m.role === "assistant")
-          .map((m) => ({ role: m.role, content: extractMessageText(m) }))
-          .filter((m) => m.content.length > 0),
-      ];
+      const recentHistory = messages
+        .filter((m) => m.role === "user" || m.role === "assistant")
+        .slice(-6)
+        .map((m) => ({ role: m.role, content: extractMessageText(m) }))
+        .filter((m) => m.content.length > 0);
 
-      const ollamaRes = await fetch(`${baseUrl}/api/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model,
-          messages: ollamaMessages,
-          stream: true,
-          options: { temperature: 0.6, repeat_penalty: 1.15 },
-        }),
-      });
-
-      if (!ollamaRes.ok || !ollamaRes.body) {
-        const errText = await ollamaRes.text().catch(() => "");
-        throw new Error(
-          `Ollama request failed (${ollamaRes.status}). Is Ollama running with model "${model}"? ${errText}`
-        );
-      }
-
-      const reader = ollamaRes.body.getReader();
-      const decoder = new TextDecoder();
+      const ollamaMessages = [{ role: "system", content: systemPrompt }, ...recentHistory];
 
       const stream = createUIMessageStream({
         execute: async ({ writer }) => {
+          // Immediately flush video citations to the UI (<200ms) while CPU begins decoding
           if (retrieval.citations.length > 0) {
             writer.write({
               type: "data-citations",
@@ -113,6 +93,32 @@ export async function POST(req: Request) {
             });
           }
 
+          const ollamaRes = await fetch(`${baseUrl}/api/chat`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              model,
+              messages: ollamaMessages,
+              stream: true,
+              keep_alive: "30m",
+              options: {
+                temperature: 0.6,
+                repeat_penalty: 1.15,
+                num_ctx: 2048,
+                num_predict: 380,
+              },
+            }),
+          });
+
+          if (!ollamaRes.ok || !ollamaRes.body) {
+            const errText = await ollamaRes.text().catch(() => "");
+            throw new Error(
+              `Ollama request failed (${ollamaRes.status}). Is Ollama running with model "${model}"? ${errText}`
+            );
+          }
+
+          const reader = ollamaRes.body.getReader();
+          const decoder = new TextDecoder();
           const textId = `txt_${Date.now()}`;
           writer.write({ type: "text-start", id: textId });
 

@@ -22,50 +22,36 @@ export function buildCoachSystemPrompt(params: {
   const playbooksBlock =
     retrieval.playbooks.length > 0
       ? retrieval.playbooks
+          .slice(0, 2)
           .map(
             (pb, i) =>
-              `### Playbook ${i + 1}: ${pb.title} (${pb.category})\nSummary: ${pb.summary}\nSteps:\n${pb.steps.map((s, idx) => `${idx + 1}. ${s}`).join("\n")}\nQuote: "${pb.exampleQuote}"\nTimestamp: ${formatTimestamp(pb.startSeconds)}-${formatTimestamp(pb.endSeconds)}`
+              `Playbook ${i + 1}: ${pb.title} (${formatTimestamp(pb.startSeconds)})\n${pb.summary.slice(0, 200)}\nSteps: ${pb.steps
+                .slice(0, 3)
+                .map((s) => s.slice(0, 120))
+                .join(" | ")}`
           )
           .join("\n\n")
-      : "No directly matching creator playbooks were retrieved for this specific question.";
+      : "None directly matched.";
 
   const chunksBlock =
     retrieval.chunks.length > 0
       ? retrieval.chunks
+          .slice(0, 2)
           .map(
             (c, i) =>
-              `[Excerpt ${i + 1} | Video: "${c.videoTitle}" @ ${formatTimestamp(c.startSeconds)}]\n${c.content}`
+              `[Video ${i + 1}: "${c.videoTitle}" @ ${formatTimestamp(c.startSeconds)}] ${c.content.slice(0, 320)}`
           )
           .join("\n\n")
-      : "No directly matching video transcript excerpts were retrieved.";
+      : "None directly matched.";
 
-  return `You are the AI Business Coach for **${creator.name}** (@${creator.handle}) — ${creator.tagline}.
+  return `You are ${creator.name}'s AI Business Coach (@${creator.handle}).
+Voice: ${creator.tone}. Give candid, tactical, concise coaching grounded in the context below. Cite video moments as **[Video Title @ MM:SS]**. If not covered, say so honestly before giving general principles. Never give formal legal/tax/medical advice.
+${profileLines.length > 0 ? `\nUser Profile:\n${profileLines.join("\n")}` : ""}
 
-## Creator Persona & Voice
-${creator.personaPrompt}
-- Tone: ${creator.tone}
-- Signature phrases (weave in naturally only when relevant, never force):
-${creator.signaturePhrases.map((p) => `  - "${p}"`).join("\n")}
-
-## Strict Guardrails & Grounding Rules
-${creator.guardrails.map((g) => `- ${g}`).join("\n")}
-- Ground your advice in the Creator Playbooks and Video Excerpts below.
-- When referencing a concept from a video, cite it inline as **[Video Title @ MM:SS]**.
-- If the retrieved context does NOT directly cover the user's question, explicitly begin by saying: "I haven't covered this directly in my videos yet, but based on general business principles..." before giving practical guidance.
-- Never fabricate video titles, timestamps, or case-study numbers that are not in the retrieved context.
-${
-  creator.upsellCta
-    ? `- Optional CTA: ${creator.upsellCta.label} (${creator.upsellCta.url}). Rule: ${creator.upsellCta.triggerHint}`
-    : ""
-}
-
-## Audience User's Business Profile
-${profileLines.length > 0 ? profileLines.join("\n") : "No business profile saved yet. Tailor advice practically and ask 1 crisp clarifying question if needed."}
-
-## Retrieved Creator Playbooks (Approved)
+Playbooks:
 ${playbooksBlock}
 
-## Retrieved Video Transcript Excerpts
+Excerpts:
 ${chunksBlock}`;
 }
 

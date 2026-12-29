@@ -153,17 +153,16 @@ export async function POST(req: Request) {
     const retrieval = await hybridRetrieve({
       creatorId,
       query: searchQuery,
-      topPlaybooks: 3,
-      topChunks: 4,
+      topPlaybooks: 2,
+      topChunks: 2,
     });
 
     const contextBlock = [
       ...retrieval.playbooks.map(
-        (pb) =>
-          `Playbook: ${pb.title}\nSummary: ${pb.summary}\nSteps: ${pb.steps.join(" | ")}\nQuote: "${pb.exampleQuote}"`
+        (pb) => `Playbook: ${pb.title} — ${pb.summary.slice(0, 180)}`
       ),
       ...retrieval.chunks.map(
-        (c) => `[Video: "${c.videoTitle}" @ ${formatTimestamp(c.startSeconds)}] ${c.content}`
+        (c) => `[Video: "${c.videoTitle}" @ ${formatTimestamp(c.startSeconds)}] ${c.content.slice(0, 280)}`
       ),
     ].join("\n\n");
 
@@ -186,7 +185,8 @@ export async function POST(req: Request) {
         body: JSON.stringify({
           model,
           stream: false,
-          options: { temperature: 0.6, repeat_penalty: 1.15 },
+          keep_alive: "30m",
+          options: { temperature: 0.6, repeat_penalty: 1.15, num_ctx: 2048, num_predict: 420 },
           messages: [
             { role: "system", content: prompts.system },
             { role: "user", content: prompts.user },
