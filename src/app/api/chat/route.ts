@@ -153,7 +153,7 @@ export async function POST(req: Request) {
       return createUIMessageStreamResponse({ stream });
     }
 
-    // 2. Gemini API (Free Tier or Paid)
+    // 2. Gemini API (Free Tier or Paid) with automatic retry on transient 503 spikes
     if (activeProvider === "gemini") {
       const modelMessages = await convertToModelMessages(messages);
 
@@ -171,9 +171,17 @@ export async function POST(req: Request) {
             system: systemPrompt,
             messages: modelMessages,
             temperature: 0.4,
+            maxRetries: 3,
           });
 
           writer.merge(result.toUIMessageStream());
+        },
+        onError: (err) => {
+          const msg = err instanceof Error ? err.message : String(err);
+          if (msg.includes("503") || msg.toLowerCase().includes("high demand")) {
+            return "Gemini free tier hit a brief traffic spike (503). Click Send again — it usually clears in 2 seconds.";
+          }
+          return "Temporary model error. Please retry your message.";
         },
       });
 

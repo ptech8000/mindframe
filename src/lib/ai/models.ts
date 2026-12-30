@@ -38,6 +38,6 @@ export function getExtractionModel() {
 }
 
 export function getEmbeddingModel() {
-  const modelId = process.env.GEMINI_EMBEDDING_MODEL?.trim() || "text-embedding-004";
+  const modelId = process.env.GEMINI_EMBEDDING_MODEL?.trim() || "gemini-embedding-001";
   return google.textEmbeddingModel(modelId);
 }

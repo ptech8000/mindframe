@@ -1,4 +1,5 @@
 import {
+  getStorageMode,
   listChunks,
   listPlaybooks,
   listVideos,
@@ -66,12 +67,19 @@ export async function hybridRetrieve(params: {
   const topPlaybooks = params.topPlaybooks ?? 3;
   const topChunks = params.topChunks ?? 4;
 
-  const [allVideos, approvedPlaybooks, allChunks, queryEmbedding] = await Promise.all([
+  const [allVideos, approvedPlaybooks, allChunks] = await Promise.all([
     listVideos(params.creatorId),
     listPlaybooks(params.creatorId, { approvedOnly: true }),
     listChunks(params.creatorId),
-    generateEmbedding(params.query),
   ]);
+
+  // Only call the embeddings API when Postgres pgvector or embedded records actually exist
+  const needsEmbedding =
+    getStorageMode() === "postgres" ||
+    approvedPlaybooks.some((p) => p.embedding !== null) ||
+    allChunks.some((c) => c.embedding !== null);
+
+  const queryEmbedding = needsEmbedding ? await generateEmbedding(params.query) : null;
 
   const videoMap = new Map<string, VideoRecord>(allVideos.map((v) => [v.id, v]));
   const queryTokens = tokenize(params.query);
