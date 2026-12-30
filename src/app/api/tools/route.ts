@@ -4,6 +4,7 @@ import { getCreator } from "@/db/store";
 import {
   getActiveLlmProvider,
   getChatModel,
+  getNvidiaConfig,
   getOllamaConfig,
 } from "@/lib/ai/models";
 import { hybridRetrieve, type VideoCitation } from "@/lib/ai/retrieval";
@@ -178,7 +179,35 @@ export async function POST(req: Request) {
 
     const activeProvider = getActiveLlmProvider();
 
-    if (activeProvider === "ollama") {
+    if (activeProvider === "nvidia") {
+      const { apiKey, baseUrl, model } = getNvidiaConfig();
+      const res = await fetch(`${baseUrl}/chat/completions`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.45,
+          max_tokens: 900,
+          messages: [
+            { role: "system", content: prompts.system },
+            { role: "user", content: prompts.user },
+          ],
+        }),
+      });
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        throw new Error(`NVIDIA NIM tool request failed (${res.status}): ${errText.slice(0, 180)}`);
+      }
+      const data = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+      outputText =
+        data.choices?.[0]?.message?.content?.trim() ||
+        buildFallbackToolOutput(mode, retrieval.citations);
+    } else if (activeProvider === "ollama") {
       const { baseUrl, model } = getOllamaConfig();
       const res = await fetch(`${baseUrl}/api/chat`, {
         method: "POST",

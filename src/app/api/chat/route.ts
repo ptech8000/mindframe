@@ -10,6 +10,7 @@ import { getCreator, logChatQuery, upsertBusinessProfile } from "@/db/store";
 import {
   getActiveLlmProvider,
   getChatModel,
+  getNvidiaConfig,
   getOllamaConfig,
 } from "@/lib/ai/models";
 import { hybridRetrieve } from "@/lib/ai/retrieval";
@@ -72,6 +73,83 @@ export async function POST(req: Request) {
     });
 
     const activeProvider = getActiveLlmProvider();
+
+    // 0. NVIDIA NIM Free Tier (OpenAI-compatible SSE streaming, e.g. meta/llama-3.3-70b-instruct)
+    if (activeProvider === "nvidia") {
+      const { apiKey, baseUrl, model } = getNvidiaConfig();
+      const recentHistory = messages
+        .filter((m) => m.role === "user" || m.role === "assistant")
+        .slice(-10)
+        .map((m) => ({ role: m.role, content: extractMessageText(m) }))
+        .filter((m) => m.content.length > 0);
+
+      const stream = createUIMessageStream({
+        execute: async ({ writer }) => {
+          if (retrieval.citations.length > 0) {
+            writer.write({
+              type: "data-citations",
+              data: retrieval.citations,
+            });
+          }
+
+          const nvRes = await fetch(`${baseUrl}/chat/completions`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${apiKey}`,
+            },
+            body: JSON.stringify({
+              model,
+              messages: [{ role: "system", content: systemPrompt }, ...recentHistory],
+              temperature: 0.4,
+              max_tokens: 700,
+              stream: true,
+            }),
+          });
+
+          if (!nvRes.ok || !nvRes.body) {
+            const errText = await nvRes.text().catch(() => "");
+            throw new Error(`NVIDIA NIM request failed (${nvRes.status}): ${errText.slice(0, 200)}`);
+          }
+
+          const reader = nvRes.body.getReader();
+          const decoder = new TextDecoder();
+          const textId = `txt_${Date.now()}`;
+          writer.write({ type: "text-start", id: textId });
+
+          let buffer = "";
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split("\n");
+            buffer = lines.pop() ?? "";
+
+            for (const line of lines) {
+              const trimmed = line.trim();
+              if (!trimmed.startsWith("data:")) continue;
+              const payloadStr = trimmed.slice(5).trim();
+              if (!payloadStr || payloadStr === "[DONE]") continue;
+              try {
+                const parsed = JSON.parse(payloadStr) as {
+                  choices?: Array<{ delta?: { content?: string } }>;
+                };
+                const delta = parsed.choices?.[0]?.delta?.content;
+                if (delta) {
+                  writer.write({ type: "text-delta", id: textId, delta });
+                }
+              } catch {
+                // ignore partial SSE JSON
+              }
+            }
+          }
+
+          writer.write({ type: "text-end", id: textId });
+        },
+      });
+
+      return createUIMessageStreamResponse({ stream });
+    }
 
     // 1. $0 Local Fine-Tuned Model via Ollama (e.g. OLLAMA_MODEL=victor-coach)
     if (activeProvider === "ollama") {

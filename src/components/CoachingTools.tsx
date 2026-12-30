@@ -18,7 +18,7 @@ import type { ToolMode } from "@/app/api/tools/route";
 
 interface CoachingToolsProps {
   creator: CreatorRecord;
-  llmProvider: "ollama" | "gemini" | "demo";
+  llmProvider: "nvidia" | "ollama" | "gemini" | "demo";
 }
 
 const PROFILE_STORAGE_KEY = "mindframe_business_profile_v1";
@@ -178,11 +178,13 @@ export function CoachingTools({ creator, llmProvider }: CoachingToolsProps) {
 
         <span className="inline-flex w-fit items-center gap-2 rounded-full border border-white/[0.09] bg-white/[0.03] px-3.5 py-1.5 text-xs text-zinc-300">
           <span className="h-2 w-2 rounded-full bg-emerald-400" />
-          {llmProvider === "ollama"
-            ? "victor-coach (Local)"
-            : llmProvider === "gemini"
-              ? "Gemini 2.5 Flash"
-              : "Demo Mode"}
+          {llmProvider === "nvidia"
+            ? "NVIDIA NIM (70B)"
+            : llmProvider === "ollama"
+              ? "victor-coach (Local)"
+              : llmProvider === "gemini"
+                ? "Gemini 3.5 Flash Lite"
+                : "Demo Mode"}
         </span>
       </div>
 
