@@ -8,10 +8,9 @@ import {
 import { DEFAULT_CREATOR_ID, type BusinessProfileRecord } from "@/db/demo-data";
 import { getCreator, logChatQuery, upsertBusinessProfile } from "@/db/store";
 import {
+  getActiveLlmProvider,
   getChatModel,
   getOllamaConfig,
-  isGeminiConfigured,
-  isOllamaConfigured,
 } from "@/lib/ai/models";
 import { hybridRetrieve } from "@/lib/ai/retrieval";
 import { buildCoachSystemPrompt, buildFallbackCoachResponse } from "@/lib/ai/prompt";
@@ -72,8 +71,10 @@ export async function POST(req: Request) {
       retrieval,
     });
 
+    const activeProvider = getActiveLlmProvider();
+
     // 1. $0 Local Fine-Tuned Model via Ollama (e.g. OLLAMA_MODEL=victor-coach)
-    if (isOllamaConfigured()) {
+    if (activeProvider === "ollama") {
       const { baseUrl, model } = getOllamaConfig();
       const recentHistory = messages
         .filter((m) => m.role === "user" || m.role === "assistant")
@@ -102,10 +103,10 @@ export async function POST(req: Request) {
               stream: true,
               keep_alive: "30m",
               options: {
-                temperature: 0.6,
-                repeat_penalty: 1.15,
+                temperature: 0.4,
+                repeat_penalty: 1.18,
                 num_ctx: 2048,
-                num_predict: 380,
+                num_predict: 700,
               },
             }),
           });
@@ -153,7 +154,7 @@ export async function POST(req: Request) {
     }
 
     // 2. Gemini API (Free Tier or Paid)
-    if (isGeminiConfigured()) {
+    if (activeProvider === "gemini") {
       const modelMessages = await convertToModelMessages(messages);
 
       const stream = createUIMessageStream({

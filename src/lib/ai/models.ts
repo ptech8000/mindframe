@@ -19,8 +19,11 @@ export function getOllamaConfig() {
 }
 
 export function getActiveLlmProvider(): "ollama" | "gemini" | "demo" {
-  if (isOllamaConfigured()) return "ollama";
+  const preferred = process.env.AI_PROVIDER?.trim().toLowerCase();
+  if (preferred === "gemini" && isGeminiConfigured()) return "gemini";
+  if (preferred === "ollama" && isOllamaConfigured()) return "ollama";
   if (isGeminiConfigured()) return "gemini";
+  if (isOllamaConfigured()) return "ollama";
   return "demo";
 }
 

@@ -2,10 +2,9 @@ import { generateText } from "ai";
 import { DEFAULT_CREATOR_ID, type BusinessProfileRecord } from "@/db/demo-data";
 import { getCreator } from "@/db/store";
 import {
+  getActiveLlmProvider,
   getChatModel,
   getOllamaConfig,
-  isGeminiConfigured,
-  isOllamaConfigured,
 } from "@/lib/ai/models";
 import { hybridRetrieve, type VideoCitation } from "@/lib/ai/retrieval";
 import { formatTimestamp } from "@/lib/format";
@@ -177,7 +176,9 @@ export async function POST(req: Request) {
 
     let outputText = "";
 
-    if (isOllamaConfigured()) {
+    const activeProvider = getActiveLlmProvider();
+
+    if (activeProvider === "ollama") {
       const { baseUrl, model } = getOllamaConfig();
       const res = await fetch(`${baseUrl}/api/chat`, {
         method: "POST",
@@ -186,7 +187,7 @@ export async function POST(req: Request) {
           model,
           stream: false,
           keep_alive: "30m",
-          options: { temperature: 0.6, repeat_penalty: 1.15, num_ctx: 2048, num_predict: 420 },
+          options: { temperature: 0.4, repeat_penalty: 1.18, num_ctx: 2048, num_predict: 700 },
           messages: [
             { role: "system", content: prompts.system },
             { role: "user", content: prompts.user },
@@ -198,7 +199,7 @@ export async function POST(req: Request) {
       }
       const data = (await res.json()) as { message?: { content?: string } };
       outputText = data.message?.content?.trim() || buildFallbackToolOutput(mode, retrieval.citations);
-    } else if (isGeminiConfigured()) {
+    } else if (activeProvider === "gemini") {
       const result = await generateText({
         model: getChatModel(),
         system: prompts.system,
