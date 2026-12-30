@@ -28,12 +28,12 @@ export function getActiveLlmProvider(): "ollama" | "gemini" | "demo" {
 }
 
 export function getChatModel() {
-  const modelId = process.env.GEMINI_CHAT_MODEL?.trim() || "gemini-2.5-flash";
+  const modelId = process.env.GEMINI_CHAT_MODEL?.trim() || "gemini-3.5-flash-lite";
   return google(modelId);
 }
 
 export function getExtractionModel() {
-  const modelId = process.env.GEMINI_EXTRACTION_MODEL?.trim() || "gemini-2.5-flash";
+  const modelId = process.env.GEMINI_EXTRACTION_MODEL?.trim() || "gemini-3.5-flash-lite";
   return google(modelId);
 }
 
